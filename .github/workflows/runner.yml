@@ -34,7 +34,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
 
@@ -44,18 +44,18 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install pytest pyyaml flask grpcio opentelemetry-proto testcontainers opentelemetry-sdk
-          python -m pip install --no-deps -e tools/runner -e tools/database/runner -e tools/gen-ai/mock-server -e tools/gen-ai/runner -e tools/http/runner -e tools/http/mock-server -e tools/http/test-client/python -e tools/python -e tools/java -e tools/js -e tools/ruby -e tools/dotnet -e tools/php -e tools/go -e tools/report
+          python -m pip install --no-deps -e tools/runner -e tools/database/runner -e tools/gen-ai/mock-server -e tools/gen-ai/runner -e tools/http/runner -e tools/http/mock-server -e tools/http/test-client/python -e tools/python -e tools/java -e tools/js -e tools/ruby -e tools/dotnet -e tools/php -e tools/go -e tools/obi -e tools/report
 
       - name: Set up Java for Redis connection tests
         if: runner.os == 'Linux'
-        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
           distribution: temurin
           java-version: "25"
 
       - name: Set up Gradle for Redis connection tests
         if: runner.os == 'Linux'
-        uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
       - name: Prepare Redis connection tests
         if: runner.os == 'Linux'
@@ -68,10 +68,16 @@ jobs:
             :shared:redis:rediscala:opentelemetry-javaagent:prepareRuntime \
             :shared:redis:redisson:opentelemetry-javaagent:prepareRuntime
 
+      - name: Test Java project discovery
+        if: runner.os == 'Linux'
+        env:
+          OTEL_CONFORMANCE_TEST_JAVA_DISCOVERY: "1"
+        run: python -m pytest tools/database/runner/tests/test_java_project_discovery.py
+
       # The report tests run here, not with the nightly rebuild: they never
       # resolve a coverage model, so they do not need weaver.
       - name: Test
-        run: python -m pytest --junitxml=runner-tests.xml tools/runner/tests tools/database/runner/tests tools/gen-ai/mock-server/tests tools/http/runner/tests tools/http/test-client/python/tests tools/java/tests tools/js/tests tools/ruby/tests tools/dotnet/tests tools/php/tests tools/go/tests tools/python/tests tools/report/tests
+        run: python -m pytest --junitxml=runner-tests.xml tools/runner/tests tools/database/runner/tests tools/gen-ai/mock-server/tests tools/http/runner/tests tools/http/test-client/python/tests tools/java/tests tools/js/tests tools/ruby/tests tools/dotnet/tests tools/php/tests tools/go/tests tools/obi/tests tools/python/tests tools/report/tests
 
       - name: Require Redis connection coverage
         if: runner.os == 'Linux'
@@ -106,13 +112,13 @@ jobs:
           args: check .
 
       - name: Set up Java
-        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
           distribution: temurin
           java-version: "25"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
       # Compiles, formats and unit-tests every Java scenario build.
       - name: Build Java
@@ -123,15 +129,16 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "24.21.0"
+          node-version: "26.13.0"
 
-      # Installs, formats and unit-tests every Node package the HTTP scenarios
-      # use, including the ones shared with other domains.
+      # Installs and formats the Node builds, and tests their shared support.
       - name: Build JavaScript
         run: |
           npm --prefix scenarios/http/js ci
           npm --prefix scenarios/http/js run format:check
           npm --prefix scenarios/http/js test
+          npm --prefix scenarios/gen-ai/js ci
+          npm --prefix scenarios/gen-ai/js run format:check
 
       - name: Check the site
         run: |
@@ -140,9 +147,9 @@ jobs:
           npm --prefix docs test
 
       - name: Set up Ruby
-        uses: ruby/setup-ruby@651ff0d62c5c79bed6d53ec518387aae20e72c1a # v1.329.0
+        uses: ruby/setup-ruby@de492cf36cbab201753d720ce4f4e336cd688c94 # v1.336.0
         with:
-          ruby-version: "4.0.7"
+          ruby-version: "4.0.9"
           bundler-cache: true
           working-directory: tools/http/test-client/ruby
 
@@ -167,7 +174,7 @@ jobs:
           bundle exec rake
 
       - name: Set up .NET
-        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: scenarios/http/dotnet/global.json
 
@@ -186,7 +193,7 @@ jobs:
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: "8.4"
-          extensions: opentelemetry, grpc, protobuf
+          extensions: curl, intl, opentelemetry, grpc, protobuf, pdo_sqlite
           coverage: none
           # Pinned by hand -- Renovate does not bump this. Composer stamps
           # its plugin API version (2.9.0) into composer.lock, so this must
@@ -206,6 +213,28 @@ jobs:
           composer --working-dir scenarios/http/php/slim/opentelemetry-slim install --no-interaction --no-progress
           composer --working-dir scenarios/http/php/guzzle/opentelemetry-guzzle validate --strict
           composer --working-dir scenarios/http/php/guzzle/opentelemetry-guzzle install --no-interaction --no-progress
+          composer --working-dir scenarios/http/php/cakephp/opentelemetry-cakephp validate --strict
+          composer --working-dir scenarios/http/php/cakephp/opentelemetry-cakephp install --no-interaction --no-progress
+          composer --working-dir scenarios/http/php/codeigniter/opentelemetry-codeigniter validate --strict
+          composer --working-dir scenarios/http/php/codeigniter/opentelemetry-codeigniter install --no-interaction --no-progress
+          composer --working-dir scenarios/http/php/curl/opentelemetry-curl validate --strict
+          composer --working-dir scenarios/http/php/curl/opentelemetry-curl install --no-interaction --no-progress
+          composer --working-dir scenarios/http/php/laravel/opentelemetry-laravel validate --strict
+          composer --working-dir scenarios/http/php/laravel/opentelemetry-laravel install --no-interaction --no-progress
+          composer --working-dir scenarios/http/php/psr15/opentelemetry-psr15 validate --strict
+          composer --working-dir scenarios/http/php/psr15/opentelemetry-psr15 install --no-interaction --no-progress
+          composer --working-dir scenarios/http/php/psr18/opentelemetry-psr18 validate --strict
+          composer --working-dir scenarios/http/php/psr18/opentelemetry-psr18 install --no-interaction --no-progress
+          composer --working-dir scenarios/http/php/reactphp/opentelemetry-reactphp validate --strict
+          composer --working-dir scenarios/http/php/reactphp/opentelemetry-reactphp install --no-interaction --no-progress
+          composer --working-dir scenarios/http/php/symfony/opentelemetry-symfony validate --strict
+          composer --working-dir scenarios/http/php/symfony/opentelemetry-symfony install --no-interaction --no-progress
+          composer --working-dir scenarios/http/php/symfony-http-client/opentelemetry-symfony validate --strict
+          composer --working-dir scenarios/http/php/symfony-http-client/opentelemetry-symfony install --no-interaction --no-progress
+          composer --working-dir scenarios/http/php/wordpress/opentelemetry-wordpress validate --strict
+          composer --working-dir scenarios/http/php/wordpress/opentelemetry-wordpress install --no-interaction --no-progress
+          composer --working-dir scenarios/http/php/yii/opentelemetry-yii validate --strict
+          composer --working-dir scenarios/http/php/yii/opentelemetry-yii install --no-interaction --no-progress
           find tools/http/test-client/php tools/php/scenario scenarios/http/php \
             -path '*/vendor' -prune -o -name '*.php' -print0 \
             | xargs -0 -n1 php -l
@@ -243,7 +272,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
 
@@ -290,7 +319,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
 
@@ -310,7 +339,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/otel-conformance/semconv
-          key: semconv-${{ hashFiles('tools/**/versions.env') }}
+          key: semconv-${{ hashFiles('tools/**/versions.env', '!tools/obi/**') }}
 
       - name: Install
         run: |
@@ -365,39 +394,9 @@ jobs:
         id: matrix
         shell: bash
         run: |
-          scenario_paths="$(git ls-files 'scenarios/**/conformance.yaml')"
-          if [[ -z "$scenario_paths" ]]; then
-            echo "::error::no conformance scenarios found"
-            exit 1
-          fi
           matrix="$(
-            printf '%s\n' "$scenario_paths" |
-              jq -Rsc '
-                split("\n") |
-                map(
-                  select(length > 0) |
-                  split("/") as $parts |
-                  if ($parts | length) < 4 then
-                    error("unexpected conformance scenario path: " + ($parts | join("/")))
-                  elif $parts[2] == "ruby" then
-                    {
-                      domain: $parts[1],
-                      language: $parts[2],
-                      matrix_id: ($parts[1:-1] | join("-")),
-                      scenario_root: ($parts[0:-1] | join("/"))
-                    }
-                  else
-                    {
-                      domain: $parts[1],
-                      language: $parts[2],
-                      matrix_id: ($parts[1:3] | join("-")),
-                      scenario_root: ($parts[0:3] | join("/"))
-                    }
-                  end
-                ) |
-                unique_by(.scenario_root) |
-                {include: .}
-              '
+            git ls-files 'scenarios/**/conformance.yaml' |
+              python3 tools/runner/src/opentelemetry/conformance/_scenario_matrix.py
           )"
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
@@ -445,7 +444,7 @@ jobs:
 
       # Every leg: the relock commands are Python CLIs.
       - name: Set up Python
-        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
 
@@ -458,7 +457,7 @@ jobs:
         if: matrix.ecosystem == 'js'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "24.21.0"
+          node-version: "26.13.0"
 
       - name: Set up Go
         if: matrix.ecosystem == 'go'
@@ -468,24 +467,24 @@ jobs:
 
       - name: Set up uv
         if: matrix.ecosystem == 'python'
-        uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
-          version: "0.13.1"
+          version: "0.13.7"
 
       # No bundler-cache: it runs a frozen `bundle install`, which fails on
       # exactly the stale lock this job is here to fix.
       - name: Set up Ruby
         if: matrix.ecosystem == 'ruby'
-        uses: ruby/setup-ruby@651ff0d62c5c79bed6d53ec518387aae20e72c1a # v1.329.0
+        uses: ruby/setup-ruby@de492cf36cbab201753d720ce4f4e336cd688c94 # v1.336.0
         with:
-          ruby-version: "4.0.7"
+          ruby-version: "4.0.9"
 
       - name: Set up PHP
         if: matrix.ecosystem == 'php'
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: "8.4"
-          extensions: opentelemetry, grpc, protobuf
+          extensions: curl, intl, opentelemetry, grpc, protobuf, pdo_sqlite
           coverage: none
           # Pinned by hand -- Renovate does not bump this. Composer stamps
           # its plugin API version (2.9.0) into composer.lock, so this must
@@ -548,7 +547,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      SCENARIO_ROOT: ${{ matrix.scenario_root }}
+      SCENARIO_ROOTS: ${{ matrix.scenario_roots }}
     concurrency:
       group: ${{ github.workflow }}-scenarios-${{ matrix.matrix_id }}-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: true
@@ -587,40 +586,41 @@ jobs:
           fi
 
       - name: Set up Python
-        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
 
       - name: Set up uv
         if: matrix.language == 'python'
-        uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           # `uv lock` can rewrite the lock format with a new uv, so relocking
           # needs the same uv every time.
-          version: "0.13.1"
+          version: "0.13.7"
           enable-cache: true
+          cache-suffix: ${{ matrix.matrix_id }}
           # Scope lockfiles to this matrix job so each Python matrix job caches
           # its own package set instead of sharing one.
-          cache-dependency-glob: "scenarios/${{ matrix.domain }}/${{ matrix.language }}/**/uv.lock"
+          cache-dependency-glob: ${{ matrix.cache_dependency_glob }}
 
       # A JVM scenario builds itself from source in its `setup:` before it runs.
       - name: Set up Java
         if: matrix.language == 'java'
-        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
           distribution: temurin
           java-version: "25"
 
       - name: Set up Gradle
         if: matrix.language == 'java'
-        uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
       # A Node scenario installs its workspace from the lockfile in its `setup:`.
       - name: Set up Node
         if: matrix.language == 'js'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "24.21.0"
+          node-version: "26.13.0"
           cache: npm
           cache-dependency-path: "scenarios/**/package-lock.json"
 
@@ -629,24 +629,24 @@ jobs:
       # `global.json` pins.
       - name: Set up .NET
         if: matrix.language == 'dotnet'
-        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: scenarios/${{ matrix.domain }}/${{ matrix.language }}/global.json
 
       - name: Set up Ruby
         if: matrix.language == 'ruby'
-        uses: ruby/setup-ruby@651ff0d62c5c79bed6d53ec518387aae20e72c1a # v1.329.0
+        uses: ruby/setup-ruby@de492cf36cbab201753d720ce4f4e336cd688c94 # v1.336.0
         with:
-          ruby-version: "4.0.7"
+          ruby-version: "4.0.9"
           bundler-cache: true
-          working-directory: ${{ matrix.scenario_root }}
+          working-directory: ${{ matrix.scenario_roots }}
 
       - name: Set up PHP
         if: matrix.language == 'php'
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: "8.4"
-          extensions: opentelemetry, grpc, protobuf
+          extensions: curl, intl, opentelemetry, grpc, protobuf, pdo_sqlite
           coverage: none
           # Pinned by hand -- Renovate does not bump this. Composer stamps
           # its plugin API version (2.9.0) into composer.lock, so this must
@@ -690,7 +690,8 @@ jobs:
             -e tools/ruby \
             -e tools/dotnet \
             -e tools/php \
-            -e tools/go
+            -e tools/go \
+            -e tools/obi
 
       # Keyed by domain too: a matrix job fetches only the registry its own
       # domain pins, so one key per domain keeps every cache complete.
@@ -698,17 +699,20 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/otel-conformance/semconv
-          key: semconv-${{ matrix.domain }}-${{ hashFiles('tools/**/versions.env') }}
+          key: semconv-${{ matrix.domain }}-${{ hashFiles('tools/**/versions.env', '!tools/obi/**') }}
 
       - name: Run scenarios
+        id: run-scenarios
         env:
           FORCE_COLOR: "1" # the log renders ANSI; the step's stdout is no tty
         run: |
-          set -uo pipefail
-          mapfile -t directories < <(
-            find "$SCENARIO_ROOT" -name .venv -prune -o \
-              -name conformance.yaml -exec dirname {} \; | sort
-          )
+          set -euo pipefail
+          mapfile -t roots <<< "$SCENARIO_ROOTS"
+          # Write before reading: a failed find must not silently skip a shard.
+          find "${roots[@]}" -name .venv -prune -o \
+            -name conformance.yaml -exec dirname {} \; \
+            | sort > "$RUNNER_TEMP/scenario-directories"
+          mapfile -t directories < "$RUNNER_TEMP/scenario-directories"
           failed=()
           for directory in "${directories[@]}"; do
             echo "::group::$directory"
@@ -731,15 +735,21 @@ jobs:
             exit 1
           fi
 
+      # Only successful scenario output is eligible for autofix, even when
+      # the freshness checks below fail.
       - name: Create the generated data patch
         id: data-patch
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.run-scenarios.outcome == 'success' }}
         env:
           DATA_PATCH: ${{ runner.temp }}/data.patch
         run: |
-          data_pathspec=":(glob)$SCENARIO_ROOT/**/data.json"
-          git add --intent-to-add -- "$SCENARIO_ROOT"
-          git diff --binary -- "$data_pathspec" > "$DATA_PATCH"
+          mapfile -t roots <<< "$SCENARIO_ROOTS"
+          data_pathspecs=()
+          for root in "${roots[@]}"; do
+            data_pathspecs+=(":(glob)$root/**/data.json")
+          done
+          git add --intent-to-add -- "${roots[@]}"
+          git diff --binary -- "${data_pathspecs[@]}" > "$DATA_PATCH"
           if [[ -s "$DATA_PATCH" ]]; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
           fi
@@ -756,8 +766,9 @@ jobs:
       - name: Check the committed coverage is up to date
         if: ${{ !cancelled() }}
         run: |
-          git add --intent-to-add -- "$SCENARIO_ROOT"
-          if ! git diff --exit-code -- "$SCENARIO_ROOT"; then
+          mapfile -t roots <<< "$SCENARIO_ROOTS"
+          git add --intent-to-add -- "${roots[@]}"
+          if ! git diff --exit-code -- "${roots[@]}"; then
             echo "::error::the committed data.json files are out of date — run the scenarios and commit the result"
             exit 1
           fi
@@ -776,7 +787,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: weaver-reports-${{ matrix.matrix_id }}
-          path: ${{ matrix.scenario_root }}/**/output/weaver-reports/*.json
+          path: ${{ matrix.report_paths }}
           if-no-files-found: warn
 
   required-status-check:
